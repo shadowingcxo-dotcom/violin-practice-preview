@@ -1,0 +1,147 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>弦上两遍｜小提琴陪练</title><meta name="robots" content="noindex, nofollow">
+<style>
+:root{color-scheme:light;--ink:#182f26;--dim:#466459;--green:#23614b;--paper:#f3f0e6;--line:#c9d4c8;--white:#fffefb}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,-apple-system,sans-serif}main{max-width:870px;padding:32px max(16px,env(safe-area-inset-left)) 45px;margin:auto}h1,h2,p{margin:0 0 10px}h1{font-family:Georgia,'Songti SC',serif;font-size:clamp(39px,8vw,68px);line-height:1.05;letter-spacing:.01em}h2{font-size:21px}.eyebrow{font-size:12px;font-weight:750;letter-spacing:.14em;color:var(--green)}.muted,small{color:var(--dim)}.panel{border:1px solid var(--line);background:var(--white);border-radius:18px;padding:16px;margin-top:15px}.setup,.row{display:flex;flex-wrap:wrap;align-items:end;gap:10px}.setup label{display:grid;gap:3px;font-size:13px;font-weight:650}.setup select,.setup input,button,.upload{min-height:46px;color:var(--ink);border:1px solid #a6baaa;border-radius:10px;padding:8px 12px;background:white;font:inherit}button,.upload{font-weight:680;cursor:pointer}.primary{background:var(--green);color:white;border-color:var(--green)}button:focus-visible,.upload:focus-within,select:focus-visible,input:focus-visible{outline:3px solid #43a384;outline-offset:3px}.row button:disabled{opacity:.5;cursor:not-allowed}.upload{position:relative;display:inline-flex;align-items:center}.upload input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid .panel{min-width:0}.note-list{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.note-list button{flex:1;min-width:76px;white-space:nowrap;font-size:13px}.note-list .focus{background:#fbeacc;border-color:#bb864b}audio{width:100%;height:45px;margin:8px 0}.blank{color:var(--dim)}.status{margin:12px 0 0;min-height:1.4em}.error{color:#8a3525}.summary{border-left:4px solid var(--green);padding-left:12px;margin-top:10px}.fine{font-size:13px;margin-top:18px;color:var(--dim)}@media(max-width:650px){.grid{grid-template-columns:1fr;gap:0}.setup label:first-child{flex-basis:100%}.setup select{width:100%}}
+</style>
+<main><header><p class="eyebrow">小提琴 · 空弦陪练</p><h1>弦上两遍</h1><p class="muted">拉一遍，听一个音，再拉一遍。录音只在这个页面的内存里，不上传，关掉就清除。网页由 GitHub Pages 托管，托管方会记录访问 IP。</p></header>
+<section class="panel"><h2>1 · 选一条练习</h2>
+<div class="setup"><label>练习<select id="exercise"><option value="short">D → A → D → A（各一拍）</option><option value="strings">G → D → A → E（各一拍）</option><option value="A">A 空弦长音</option><option value="D">D 空弦长音</option><option value="G">G 空弦长音</option><option value="E">E 空弦长音</option></select></label><label>A 弦调音基准<select id="ref"><option>442</option><option>440</option><option>441</option><option>443</option></select></label><label>每分钟拍数<input id="bpm" type="number" inputmode="numeric" min="45" max="100" step="1" value="60"></label></div>
+<p class="fine">先按老师的调音标准调弦。长音拉约 2 秒；四音练习每音一拍，音与音间稍停。只拉单音，不开伴奏。</p>
+<div class="row"><button id="guide">听示范</button><button id="demo">先体验两遍模拟录音</button><button id="reset">清除两遍</button></div><p role="status" id="appStatus" class="status"></p></section>
+<div class="grid">
+<section class="panel"><h2>2 · 第一遍</h2><p class="muted">用「语音备忘录」录好，存到「文件」。</p><label class="upload primary">选择第一遍录音<input id="file0" type="file" accept="audio/*,.m4a,.wav,.mp3,.mp4" aria-label="选择第一遍录音"></label><p id="s0" class="status" role="status"></p><div id="r0"></div></section>
+<section class="panel"><h2>3 · 第二遍</h2><p class="muted">听完重点之后，重拉同一条练习。</p><label class="upload primary">选择第二遍录音<input id="file1" type="file" accept="audio/*,.m4a,.wav,.mp3,.mp4" aria-label="选择第二遍录音"></label><p id="s1" class="status" role="status"></p><div id="r1"></div></section>
+</div><section class="panel"><h2>两遍比较</h2><p id="comparison" class="summary" role="status">两遍都分析完，就能比较同一个音。</p><p class="fine">这是练习参考，不评判运弓、力度或表现力。「偏高／偏低」是相对所选调音基准的测量，不等于老师判定的错误。嘈杂、伴奏、太短或没拉对顺序时，不会强给结论。</p></section></main>
+<script>const Violin=(()=>{
+const R=12000,N=720,H=120,M=90;
+const scales={A:[69],D:[62],G:[55],E:[76],short:[62,69,62,69],strings:[55,62,69,76]};
+function median(a){const s=[...a].sort((x,y)=>x-y),j=s.length>>1;return s.length%2?s[j]:(s[j-1]+s[j])/2}
+function hz(m,c=0,a=440){return a*2**((m-69)/12+c/1200)}
+function series(input,rate){
+  const out=new Float32Array(Math.floor(input.length*R/rate));
+  for(let i=0;i<out.length;i++){const x=i*rate/R,j=Math.floor(x),f=x-j;out[i]=input[j]*(1-f)+(input[Math.min(input.length-1,j+1)]||0)*f}
+  return out;
+}
+function estimate(s,p,gate){
+  let e=0;for(let i=0;i<N;i++)e+=s[p+i]**2;
+  if(Math.sqrt(e/N)<gate)return null;
+  let total=0;const c=new Float64Array(M+1);c[0]=1;
+  for(let k=1;k<=M;k++){let d=0;for(let j=0;j<N-M;j++){const x=s[p+j]-s[p+j+k];d+=x*x;}total+=d;c[k]=total>0?d*k/total:1}
+  let k=10;while(k<M-1&&c[k]>.16)k++;
+  if(k>=M-1)return null;
+  while(k<M-1&&c[k+1]<c[k])k++;
+  if(k===M-1)return null;
+  const curve=c[k-1]-2*c[k]+c[k+1], correction=curve>1e-9?.5*(c[k-1]-c[k+1])/curve:0;
+  const f=R/(k+Math.max(-.5,Math.min(.5,correction)));
+  return f>=155&&f<=1100?f:null;
+}
+function analysis(input,rate,expected,ref=442,bpm=60){
+  if(!Number.isFinite(ref)||ref<430||ref>450||!Number.isFinite(bpm)||bpm<45||bpm>100||!expected?.length||rate<8000)return {error:'练习设置不完整。'};
+  const duration=input.length/rate;if(duration<.4||duration>22)return {error:'请选择 0.4 至 22 秒的短录音。'};
+  const s=series(input,rate);
+  let peak=0;for (const v of s)peak=Math.max(peak,Math.abs(v));
+  if(peak<.006)return {error:'没听清琴声，请把 iPad 放近一点再试。'};
+  const tr=[];
+  for(let i=0;i+N<=s.length;i+=H){
+    const f=estimate(s,i,Math.max(.002,peak*.035));
+    tr.push(f===null?null:{t:(i+N/2)/R,m:69+12*Math.log2(f/ref)});
+  }
+  let runs=[],current=[];let anchor=null,gaps=0;
+  function flush(){if(current.length>=22)runs.push(current);current=[];anchor=null;gaps=0}
+  for(const p of tr){
+    if(!p){if(++gaps>6)flush();continue}
+    if(anchor!==null&&Math.abs(p.m-anchor)>.82)flush();
+    if(anchor===null)anchor=p.m;
+    current.push(p);gaps=0;
+  }flush();
+  const notes=runs.map(x=>{
+    const core=x.slice(Math.ceil(x.length*.2),Math.floor(x.length*.8));
+    const m=median(core.map(y=>y.m)),xs=core.map(y=>y.m).sort((a,b)=>a-b);
+    return {start:x[0].t,end:x.at(-1).t,m,spread:100*(xs[Math.floor(.9*(xs.length-1))]-xs[Math.floor(.1*(xs.length-1))])};
+  });
+  if(notes.length!==expected.length)return {error:'我听到 '+notes.length+' 个稳定长音，这条练习需要 '+expected.length+' 个。拉慢一点，音和音分开，再录一次。',notes};
+  const judged=notes.map((x,i)=>({...x,target:expected[i],cents:100*(x.m-expected[i])}));
+  if(judged.some(n=>Math.abs(n.cents)>65||n.spread>75))return {error:'有一个音和示范差得较远，或变化太大，暂时不能给可靠建议。检查空弦顺序后再试。',notes};
+  const worst=judged.reduce((w,x,i)=>Math.abs(x.cents)>Math.abs(judged[w].cents)?i:w,0);
+  const beat=60/bpm, spacing=judged.length>1?judged.slice(1).map((n,i)=>n.start-judged[i].start):[];
+  return {notes:judged,worst,mean:judged.reduce((s,n)=>s+Math.abs(n.cents),0)/judged.length,timing:spacing.length?spacing.reduce((s,u)=>s+Math.abs(u-beat),0)/spacing.length:null};
+}
+return {analysis,scales,hz};
+})();
+if(typeof module!=='undefined')module.exports=Violin;
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),holds=[null,null], tickets=[0,0];let context,guideAudio;
+const prefs=()=>({s:Violin.scales[$('exercise').value],a:Number($('ref').value),b:Number($('bpm').value)});
+const fmt=n=>Math.round(Math.abs(n)),names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const name=m=>names[m%12]+(Math.floor(m/12)-1);
+const direction=n=>Math.abs(n)<10?'接近目标':n>0?'偏高 '+fmt(n)+' 音分':'偏低 '+fmt(n)+' 音分';
+function audioCtx(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)throw Error('此浏览器无法解码音频');if(!context)context=new AC();return context}
+function say(i,text,error=false){const e=$('s'+i);e.textContent=text;e.className='status'+(error?' error':'')}
+function discard(i){const h=holds[i];if(h?.player){h.player.pause();h.player.removeAttribute('src');h.player.load()}if(h?.url)URL.revokeObjectURL(h.url);holds[i]=null;$('r'+i).replaceChildren()}
+function clear(text=''){for(let i=0;i<2;i++){tickets[i]++;discard(i);$('file'+i).value='';say(i,'')}$('appStatus').textContent=text;updateCompare()}
+function updateCompare(){
+ const [l,r]=holds,p=$('comparison');
+ if(!l?.data?.notes||!r?.data?.notes){p.textContent='两遍都分析完，就能比较同一个音。';return}
+ if(l.demo!==r.demo){p.textContent='一遍是模拟录音，另一遍不是，不能直接比较。';return}
+ const k=l.data.worst,x=l.data.notes[k],y=r.data.notes[k],d=Math.abs(x.cents)-Math.abs(y.cents);
+ p.textContent=(l.demo?'模拟演示 · ':'')+'第 '+(k+1)+' 个音 '+name(x.target)+'：'+direction(x.cents)+' → '+direction(y.cents)+'。'+(d>=5?'第二遍更接近目标。':d<=-5?'第二遍离目标更远，可以再慢拉一次。':'两遍差异不大。')+' 整体平均偏差 '+fmt(l.data.mean)+' → '+fmt(r.data.mean)+' 音分。';
+ if(l.data.timing!=null&&r.data.timing!=null)p.textContent+=' 相邻起音与设定拍距的平均差：'+l.data.timing.toFixed(2)+' → '+r.data.timing.toFixed(2)+' 秒（仅供参考）。';
+}
+function render(i,data,blob,demo){
+ const panel=$('r'+i);discard(i);
+ if(data.error){say(i,data.error,true);updateCompare();return}
+ const url=URL.createObjectURL(blob),p=document.createElement('audio');p.controls=true;p.preload='metadata';p.src=url;
+ let end=null;let epoch=0;
+ p.addEventListener('timeupdate',()=>{if(end!==null&&p.currentTime>=end){p.pause();end=null}});
+ const row=document.createElement('div');row.className='note-list';
+ data.notes.forEach((n,k)=>{const b=document.createElement('button');b.type='button';b.textContent=(k+1)+' · '+name(n.target)+' · '+n.start.toFixed(1)+' 秒';if(k===data.worst)b.className='focus';
+ b.setAttribute('aria-label','回放第 '+(k+1)+' 个音 '+name(n.target)+'，'+direction(n.cents));
+ b.onclick=()=>{const u=++epoch;const play=()=>{if(u!==epoch)return;try{p.currentTime=Math.max(0,n.start-.05);end=n.end+.05;const q=p.play();q?.catch(()=>say(i,'请先点播放器的播放，再点音符定位。',true));}catch{say(i,'请先点播放器载入录音。',true)}};if(p.readyState>0)play();else{p.addEventListener('loadedmetadata',play,{once:true});p.load()}};row.append(b)});
+ panel.append(p,row);
+ holds[i]={data,url,player:p,demo};
+ const n=data.notes[data.worst],k=data.worst+1;
+ say(i,(demo?'模拟 · ':'')+name(n.target)+'：第 '+k+' 个音 '+direction(n.cents)+'。'+(Math.abs(n.cents)<10?'这遍没有明显的持续偏差。':'点高亮按钮回听，再慢拉一次。'));
+ updateCompare();
+}
+function samples(cfg,offsets){
+ const r=16000,beat=cfg.s.length===1?1.65:60/cfg.b,buf=new Float32Array(Math.ceil((.25+cfg.s.length*beat+.2)*r));let phase=0;
+ cfg.s.forEach((m,k)=>{const f=Violin.hz(m,offsets?.[k]||0,cfg.a),span=Math.floor(r*beat*.78);for(let j=0;j<span;j++){phase+=2*Math.PI*f/r;const env=Math.min(1,j/(r*.04),(span-j)/(r*.06));buf[Math.round((.25+k*beat)*r)+j]=.23*env*(Math.sin(phase)+.20*Math.sin(2*phase));}});
+ return {r,buf};
+}
+function wav({r,buf}) {
+ const ab=new ArrayBuffer(44+buf.length*2),v=new DataView(ab);const ascii=(at,s)=>[...s].forEach((c,i)=>v.setUint8(at+i,c.charCodeAt(0)));
+ ascii(0,'RIFF');v.setUint32(4,36+buf.length*2,true);ascii(8,'WAVE');ascii(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,r,true);v.setUint32(28,r*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);ascii(36,'data');v.setUint32(40,buf.length*2,true);
+ buf.forEach((n,i)=>v.setInt16(44+i*2,Math.max(-1,Math.min(1,n))*32767,true));return new Blob([ab],{type:'audio/wav'});
+}
+function valid(c){return Number.isFinite(c.b)&&c.b>=45&&c.b<=100;}
+$('demo').onclick=()=>{
+ const c=prefs();if(!valid(c))return $('appStatus').textContent='请把速度设在 45 到 100 拍。';
+ clear('这两遍是程序生成的示例，不是你们的录音。');
+ [32,8].forEach((off,i)=>{const offsets=c.s.map((_,j)=>j===(c.s.length>1?1:0)?off:1);const a=samples(c,offsets);render(i,Violin.analysis(a.buf,a.r,c.s,c.a,c.b),wav(a),true);});
+}
+$('guide').onclick=()=>{
+ const c=prefs();if(!valid(c))return $('appStatus').textContent='请把速度设在 45 到 100 拍。';
+ if(guideAudio){guideAudio.audio.pause();URL.revokeObjectURL(guideAudio.url)}
+ const url=URL.createObjectURL(wav(samples(c))),audio=new Audio(url);guideAudio={audio,url};
+ audio.onended=()=>{URL.revokeObjectURL(url);if(guideAudio?.url===url)guideAudio=null};audio.play().catch(()=>$('appStatus').textContent='浏览器未播放，请再点一次。');
+}
+$('reset').onclick=()=>clear('已清除两遍录音和结果。');
+for(const k of ['exercise','ref','bpm'])$(k).onchange=()=>clear('练习设置已改，请重新选择两遍录音。');
+for(let i=0;i<2;i++)$('file'+i).onchange=async (ev)=>{
+ const f=ev.target.files[0],c=prefs();if(!f)return;ev.target.value='';
+ const token=++tickets[i];discard(i);updateCompare();
+ if(!valid(c))return say(i,'请先把速度设在 45 到 100 拍。',true);
+ if(f.size>16*1024*1024)return say(i,'文件太大，请截取 22 秒以内再选。',true);
+ say(i,'正在本机分析……');
+ try{
+  const ac=audioCtx();const a=await ac.decodeAudioData(await f.arrayBuffer());if(tickets[i]!==token)return;
+  if(a.duration>22)return say(i,'请选 22 秒以内的录音。',true);
+  await new Promise(r=>setTimeout(r,20));if(tickets[i]!==token)return;
+  const data=Violin.analysis(a.getChannelData(0),a.sampleRate,c.s,c.a,c.b);render(i,data,f,false);
+ }catch{if(tickets[i]===token)say(i,'这段音频读不了。请从语音备忘录存成 M4A，或者用 WAV 或 MP3。',true)}
+};
+</script></html>
